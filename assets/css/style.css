@@ -89,3 +89,7 @@ img{max-width:100%}
   .logo{font-size:25px}
   h1{font-size:22px}
 }
+
+/* mermaid: keep natural size and scroll sideways instead of shrinking to unreadable */
+.mermaid{overflow-x:auto; text-align:center}
+.mermaid svg{max-width:none; height:auto}
