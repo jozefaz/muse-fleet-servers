@@ -1,54 +1,60 @@
 # muse-fleet-servers
 
-**What:** A four-node home-lab server fleet — Lenovo ThinkAgile HX1321 1U nodes
-running Debian 13, a K3s Kubernetes cluster, and a Rook-Ceph storage cluster —
-installed, configured, and operated almost entirely over the network by a
-purpose-built netboot service.
+**What:** A server fleet with four nodes in a home lab. The nodes are
+Lenovo ThinkAgile HX1321 1U units with Debian 13. The fleet operates a
+K3s Kubernetes cluster and a Rook-Ceph storage cluster. A purpose-built
+netboot service installs each node over the network and sets its
+configuration. The operator operates the fleet almost entirely over
+the network.
 
-**Who:** A single-operator home lab. Written up so the design, the runbooks,
-and the hard-won rules can be reused by anyone building the same thing.
+**Who:** A single-operator home lab. This repository gives the design,
+the runbooks, and the rules. Any person can use them to build the same
+fleet.
 
-**When:** Designed and built in December 2026.
+**When:** The author designed and built the fleet in December 2026.
 
-**Where:** A home lab, on a dedicated server VLAN with a separate management
-LAN for the BMCs. (All addresses in this repo are examples, not the real
-ones.)
+**Where:** A home lab. The nodes sit on a dedicated server VLAN. The
+BMCs sit on a separate management LAN. (All addresses in this
+repository are examples, not real addresses.)
 
-**Why:** Four identical small servers are more useful as one fleet — shared
-storage, workloads that survive a node going down, and a bring-in process
-repeatable enough that node four is indistinguishable from node one.
+**Why:** Four identical small servers give more value as one fleet.
+The fleet has shared storage. Workloads continue when one node stops.
+The bring-in procedure is repeatable. Node four has the same
+configuration as node one.
 
 **How:**
 
-- [Hardware](docs/hardware.md) — the nodes, the locked power-profile
-  standard, and why BIOS "Custom Mode" matters on this firmware.
-- [Bring-in runbook](docs/bring-in-runbook.md) — BMC-first, in order.
-- [Claiming the servers as gadgets](docs/gadget-claiming.md) — how each
-  node was paired into Muse, what a claim hands over, and the
-  failure modes.
-- [Networking](docs/networking.md) — the switch/firewall pattern and a
-  step-by-step replication playbook, each step with its verification.
-- [OSI model](docs/osi-model.md) — the whole setup drawn layer by
-  layer, physical to application, as Mermaid diagrams.
-- [Netboot](docs/netboot.md) — the `muse-netboot` service: design, and the
-  rules that keep PXE installs from going wrong.
-- [Kubernetes](docs/kubernetes.md) — the K3s layout.
-- [Deploy a workload](docs/deploy-a-workload.md) — the recipe: images
-  on every node, storage choices, ClusterIP vs. NodePort, and
-  verification per stage.
-- [Ceph](docs/ceph.md) — Rook-Ceph on eight raw SSDs, all three storage
-  modes, and the drain test that proves it.
-- [Ceph key types vs. the kernel client](docs/ceph-kernel-key-types.md) —
-  Tentacle's aes256k cephx keys fail on kernels before 7.0; the scoped
-  workaround.
-- [Operating principles](docs/operating-principles.md) — the lessons the
-  incidents taught, stated as rules.
+- [Hardware](docs/hardware.md): the nodes, the locked power-profile
+  standard, and the reason that BIOS "Custom Mode" matters on this
+  firmware.
+- [Bring-in runbook](docs/bring-in-runbook.md): BMC-first, in order.
+- [Claiming the servers as gadgets](docs/gadget-claiming.md): the
+  claim procedure for each node, the access that a claim gives, and
+  the failure modes.
+- [Networking](docs/networking.md): the switch and firewall pattern
+  and a step-by-step replication procedure. Each step has a check.
+- [OSI model](docs/osi-model.md): the full setup in Mermaid diagrams,
+  one diagram for each layer from physical to application.
+- [Netboot](docs/netboot.md): the `muse-netboot` service, its design,
+  and the rules that prevent PXE install errors.
+- [Kubernetes](docs/kubernetes.md): the K3s layout.
+- [Deploy a workload](docs/deploy-a-workload.md): the procedure:
+  images on every node, storage choices, ClusterIP compared with
+  NodePort, and a check for each stage.
+- [Ceph](docs/ceph.md): Rook-Ceph on eight raw SSDs, all three
+  storage modes, and the drain test for all three modes.
+- [Ceph key types vs. the kernel client](docs/ceph-kernel-key-types.md):
+  Tentacle's aes256k cephx keys fail on kernels before 7.0. The text
+  gives the scoped workaround for the failure.
+- [Operating principles](docs/operating-principles.md): the lessons
+  from the incidents, in the form of rules.
 
-Source included: the [`container/`](container/) directory is the complete
-`muse-netboot` image source, and [`ceph/`](ceph/) holds the Rook manifests
-as deployed (names and addresses genericized).
+The [`container/`](container/) directory has the complete
+`muse-netboot` image source. The [`ceph/`](ceph/) directory has the
+Rook manifests in the deployed form. The manifests use generic names
+and generic addresses.
 
 ## License
 
-Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0) —
-see [LICENSE](LICENSE).
+Creative Commons Attribution-NonCommercial 4.0 International
+(CC BY-NC 4.0). See [LICENSE](LICENSE).

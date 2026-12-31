@@ -1,6 +1,6 @@
 # muse-netboot container source
 
-The complete `muse-netboot` image source — the netboot service that installs the fleet over the network. Design and the rules that keep PXE installs from going wrong: [Netboot](../docs/netboot.md).
+This folder has the complete source of the `muse-netboot` image. The netboot service installs the fleet over the network. For the design and the rules, refer to [Netboot](../docs/netboot.md).
 
 Files (view on GitHub):
 

@@ -1,53 +1,59 @@
 # Ceph Tentacle cephx key types vs. the Linux kernel client
 
-**Symptom:** on a fresh Rook-Ceph cluster running Ceph 20.2
-(Tentacle), CSI provisioning works, but every node-side mount fails:
+**Symptom:** On a new Rook-Ceph cluster with Ceph 20.2 (Tentacle),
+CSI provisioning works, but every mount from a node fails:
 
 ```text
 failed to add secret to kernel: Invalid argument
 ```
 
-— for krbd (RBD) and kernel CephFS mounts alike. Userspace clients
-(the CSI provisioner, librbd) work fine, which makes the failure look
-like a CSI or permissions problem. It isn't.
+The failure occurs for krbd (RBD) mounts and for kernel CephFS
+mounts. Clients in userspace work without this failure. The CSI
+provisioner and librbd are examples. The failure looks like a CSI
+problem or a permissions problem, but the cause is different.
 
 ## Cause
 
-Ceph 20.2 mints **aes256k** cephx keys by default (the CVE-2025-30156
-hardening; 60-character keys). The in-kernel Ceph client only learned
-to parse aes256k keys in **Linux 7.0**. On any older kernel — Debian
-13 ships 6.12 — the kernel rejects the key when the CSI node plugin
-hands it over, and the mount dies with `EINVAL`.
+Ceph 20.2 makes **aes256k** cephx keys by default. This is the
+CVE-2025-30156 hardening. The keys have 60 characters. The Ceph
+client in the kernel can parse aes256k keys only in **Linux 7.0**
+and later versions. Debian 13 has kernel 6.12. When the CSI node
+plugin gives the key to the kernel, the kernel rejects the key. The
+mount then fails with `EINVAL`.
 
 ## Workaround (scoped, deliberate)
 
-Rotate **only the two kernel-facing CSI node keys** to the legacy
-`aes` type, and update the matching CSI secrets:
+Change only the two CSI node keys for the kernel to the legacy
+`aes` type. Update the CSI secrets that match those keys:
 
 ```bash
 ceph auth rotate --key_type aes client.csi-rbd-node
 ceph auth rotate --key_type aes client.csi-cephfs-node
 ```
 
-Everything else — MONs, OSDs, MGR, provisioner and admin keys — stays
-aes256k. The blast radius is two low-privilege, cluster-internal node
-identities, not the cluster's key hygiene generally.
+The MON, OSD, and MGR keys stay at aes256k. The provisioner keys and
+the admin keys also stay at aes256k. The change does not change the
+key types of the other identities. The two changed identities have
+low privileges. The two identities exist only inside the cluster.
 
 ## Cost
 
-`ceph -s` carries standing `HEALTH_WARN` advisories: the two clients
-hold insecure key types, and the MONs allow authentication with (and
-creation of) insecure key types (`mon_auth_allow_insecure_key` back at
-its default `true`). Accept them knowingly, and write down *why* they
-are there — in this repo, that's this file.
+`ceph -s` shows standing `HEALTH_WARN` advisories. The two clients
+have key types that Ceph rates as insecure. The MONs permit
+authentication with insecure key types. The MONs also permit the
+creation of insecure key types. The setting
+`mon_auth_allow_insecure_key` is back at its default value `true`.
+Accept these advisories. Record the reason for them. In this
+repository, this file records the reason.
 
 ## Exit
 
-When the nodes run a 7.0+ kernel, rotate the same two keys back to
-aes256k, restore the MON setting, and the warnings clear.
+When the nodes use a 7.0+ kernel, change the same two keys to
+aes256k again. Restore the MON setting. The warnings will clear.
 
 ## Adjacent trap
 
-Rook's example CephFS StorageClass ships `mountOptions: [debug]`.
-Current kernels reject it (`ceph: Unknown parameter 'debug'` in
-dmesg) and the mount fails. Remove it.
+The example CephFS StorageClass in Rook has `mountOptions: [debug]`.
+Current kernels reject that option. In dmesg, the kernel shows the
+message `ceph: Unknown parameter 'debug'`. The mount fails. Remove
+the `debug` option.

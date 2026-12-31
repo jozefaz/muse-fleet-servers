@@ -1,6 +1,6 @@
 # Rook-Ceph manifests
 
-The Rook-Ceph manifests as deployed on the fleet (names and addresses genericized). Background: [Ceph](../docs/ceph.md) and [Ceph key types vs. the kernel client](../docs/ceph-kernel-key-types.md).
+These manifests are the manifests that run on the fleet. Names and addresses are general values, not the values of the fleet. For background information, refer to [Ceph](../docs/ceph.md) and [Ceph key types vs. the kernel client](../docs/ceph-kernel-key-types.md).
 
 Files (view on GitHub):
 
