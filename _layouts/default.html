@@ -34,5 +34,32 @@
 <footer class="site-footer">
   <span class="prompt">root@fleet:~#</span> EOF &mdash; CC BY-NC 4.0 &mdash; <a href="https://github.com/jozefaz/muse-fleet-servers">source on github</a>
 </footer>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.3/dist/mermaid.min.js"></script>
+<script>
+document.querySelectorAll('code.language-mermaid').forEach(function(code){
+  var pre = code.closest('pre') || code;
+  var div = document.createElement('div');
+  div.className = 'mermaid';
+  div.textContent = code.textContent;
+  pre.replaceWith(div);
+});
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'dark',
+  themeVariables: {
+    fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
+    background: '#050a08',
+    primaryColor: '#0a1f3d',
+    primaryBorderColor: '#25c7ff',
+    primaryTextColor: '#d7e3ff',
+    secondaryColor: '#1a1033',
+    tertiaryColor: '#0d0d1a',
+    lineColor: '#00ff41',
+    textColor: '#d7e3ff',
+    edgeLabelBackground: '#04060a'
+  }
+});
+mermaid.run({ nodes: document.querySelectorAll('.mermaid') });
+</script>
 </body>
 </html>
