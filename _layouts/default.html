@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.title %}{{ page.title }} | {% endif %}{{ site.title }}</title>
+<meta name="description" content="{{ site.description }}">
+<link rel="stylesheet" href="{{ '/assets/css/style.css' | relative_url }}">
+</head>
+<body>
+<div class="scanlines" aria-hidden="true"></div>
+<header class="site-header">
+  <div class="term-bar"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span><span class="term-title">jozefaz@muse-fleet: ~/servers — zsh</span></div>
+  <h1 class="logo"><a href="{{ '/' | relative_url }}">muse<span class="logo-alt">-fleet</span>-servers</a><span class="cursor" aria-hidden="true">▊</span></h1>
+  <p class="tagline">// four-node lenovo fleet &mdash; netboot &middot; k3s &middot; rook-ceph</p>
+  <nav class="site-nav">
+    <a href="{{ '/' | relative_url }}">home</a>
+    <a href="{{ '/docs/hardware.html' | relative_url }}">hardware</a>
+    <a href="{{ '/docs/bring-in-runbook.html' | relative_url }}">bring-in</a>
+    <a href="{{ '/docs/networking.html' | relative_url }}">networking</a>
+    <a href="{{ '/docs/osi-model.html' | relative_url }}">osi</a>
+    <a href="{{ '/docs/netboot.html' | relative_url }}">netboot</a>
+    <a href="{{ '/docs/kubernetes.html' | relative_url }}">kubernetes</a>
+    <a href="{{ '/docs/deploy-a-workload.html' | relative_url }}">deploy</a>
+    <a href="{{ '/docs/ceph.html' | relative_url }}">ceph</a>
+    <a href="{{ '/container/' | relative_url }}">container src</a>
+    <a href="{{ '/ceph/' | relative_url }}">ceph manifests</a>
+    <a href="https://github.com/jozefaz/muse-fleet-servers">github ↗</a>
+  </nav>
+</header>
+<main class="page-frame">
+{{ content }}
+</main>
+<footer class="site-footer">
+  <span class="prompt">root@fleet:~#</span> EOF &mdash; CC BY-NC 4.0 &mdash; <a href="https://github.com/jozefaz/muse-fleet-servers">source on github</a>
+</footer>
+</body>
+</html>

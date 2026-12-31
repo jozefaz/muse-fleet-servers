@@ -1,0 +1,15 @@
+title: muse-fleet-servers
+description: "Four-node Lenovo fleet: netboot installs, K3s, and Rook-Ceph — design, runbooks, and source. CC BY-NC 4.0."
+markdown: kramdown
+plugins:
+  - jekyll-relative-links
+relative_links:
+  enabled: true
+  collections: true
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: "default"
+exclude:
+  - LICENSE
