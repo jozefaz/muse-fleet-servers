@@ -25,6 +25,8 @@ repeatable enough that node four is indistinguishable from node one.
 - [Bring-in runbook](docs/bring-in-runbook.md) — BMC-first, in order.
 - [Networking](docs/networking.md) — the switch/firewall pattern and a
   step-by-step replication playbook, each step with its verification.
+- [OSI model](docs/osi-model.md) — the whole setup drawn layer by
+  layer, physical to application, as Mermaid diagrams.
 - [Netboot](docs/netboot.md) — the `muse-netboot` service: design, and the
   rules that keep PXE installs from going wrong.
 - [Kubernetes](docs/kubernetes.md) — the K3s layout.
