@@ -23,6 +23,9 @@ repeatable enough that node four is indistinguishable from node one.
 - [Hardware](docs/hardware.md) — the nodes, the locked power-profile
   standard, and why BIOS "Custom Mode" matters on this firmware.
 - [Bring-in runbook](docs/bring-in-runbook.md) — BMC-first, in order.
+- [Claiming the servers as gadgets](docs/gadget-claiming.md) — how each
+  node was paired into Muse, what a claim hands over, and the
+  failure modes.
 - [Networking](docs/networking.md) — the switch/firewall pattern and a
   step-by-step replication playbook, each step with its verification.
 - [OSI model](docs/osi-model.md) — the whole setup drawn layer by
@@ -30,6 +33,9 @@ repeatable enough that node four is indistinguishable from node one.
 - [Netboot](docs/netboot.md) — the `muse-netboot` service: design, and the
   rules that keep PXE installs from going wrong.
 - [Kubernetes](docs/kubernetes.md) — the K3s layout.
+- [Deploy a workload](docs/deploy-a-workload.md) — the recipe: images
+  on every node, storage choices, ClusterIP vs. NodePort, and
+  verification per stage.
 - [Ceph](docs/ceph.md) — Rook-Ceph on eight raw SSDs, all three storage
   modes, and the drain test that proves it.
 - [Ceph key types vs. the kernel client](docs/ceph-kernel-key-types.md) —
