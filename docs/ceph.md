@@ -1,87 +1,106 @@
 # Ceph — the fleet's storage layer
 
-**Rook v1.21.5 operating Ceph v20.2.4 (Tentacle)**, on the four nodes'
-eight data SSDs as **raw devices**. Manifests as deployed are in
+**Rook v1.21.5 operates Ceph v20.2.4 (Tentacle)** on eight data SSDs.
+The SSDs are raw devices in the four nodes. The manifests are in
 [`../ceph/`](../ceph/).
 
-## Why raw disks (the road not taken)
+## Why raw disks
 
-The nodes originally carried per-node ZFS mirror pools as their
-workspace storage. The first Ceph design kept those pools and backed
-OSDs with ZFS volumes — two storage systems stacked, with the lower
-one's redundancy fighting the upper one's placement logic. Ceph wants
-raw block devices; the honest design gives it raw block devices.
+The nodes first used per-node ZFS mirror pools for workspace storage.
+The first Ceph design kept those pools. That design used ZFS volumes
+for the OSDs. Two storage systems in one stack cause a problem. The
+redundancy of the lower system works against the placement logic of
+the upper system. Ceph must get raw block devices. This design gives
+Ceph raw block devices.
 
-So: the pools were evacuated (the one non-recreatable payload copied
-off with SHA-256 verified at source, in transit, and at destination —
-everything else on them was recreatable scratch), destroyed node by
-node, and the freed SSDs handed to Rook. Before any of that, all eight
-drives passed a SMART gate: health PASSED, wear indicator 100, zero
-reallocations on every drive.
+Operators moved all data off the pools. One payload was not
+recreatable, and operators copied that payload to a different
+location. Operators did a check of the SHA-256 at the source, in
+transit, and at the destination. All other data on the pools was
+recreatable scratch. Operators then destroyed the pools, one node at
+a time. Operators gave the free SSDs to Rook.
 
-The per-node failure model changed for the better in the process: a
-ZFS mirror survives a dead *disk*; host-level Ceph replication
-survives a dead *server*.
+All eight drives passed a SMART gate before the change. The health
+result was PASSED for every drive. The wear indicator showed 100 for
+every drive. Every drive had zero reallocations.
+
+The failure model changed. A ZFS mirror survives the failure of one
+disk. Host-level Ceph replication survives the failure of one server.
 
 ## Layout
 
-- **MONs ×3** on the control-plane trio (placement-pinned), **MGR**
-  active + standby on the same trio.
-- **8 OSDs** — the two raw SSDs in each node, device class `ssd`,
-  host failure domain.
-- All pools replicated **size 3 / min_size 2**.
-- **Device names are pinned per node in the cluster spec.** They are
-  not uniform: on one node the M.2 OS device enumerates *between* the
-  two SSDs, so its SSDs are not the first two letters. Never
-  pattern-match device names across nodes — enumerate each node and
-  write down what is actually there.
+- Three **MONs** run on the three control-plane nodes. Placement pins
+  the MONs to those nodes.
+- The **MGR** pair runs on the same three nodes. One MGR is active.
+  One MGR is on standby.
+- **8 OSDs** run on the two raw SSDs in each node. The device class
+  is `ssd`. The failure domain is the host.
+- All pools have replication **size 3 / min_size 2**.
+- **Device names are set for each node in the cluster spec.** The
+  names are not the same on all nodes. On one node, the M.2 OS device
+  is between the two SSDs in the device list. The SSDs of that node
+  are not the first two letters. Do not use a pattern to find device
+  names on other nodes. List the devices on each node. Write down
+  the names that you find.
 
 ## All three modes
 
-- **Block** — RBD pool + StorageClass `ceph-block` (RWO volumes).
-- **File** — CephFS (1 active MDS + hot standby) + StorageClass
-  `ceph-filesystem` (RWX shared folders).
-- **Object** — RGW object store, 2 gateways + StorageClass
-  `ceph-bucket`; the S3 endpoint is in-cluster only.
+- **Block:** the RBD pool and StorageClass `ceph-block` give RWO
+  volumes.
+- **File:** CephFS has one active MDS and one MDS on hot standby.
+  StorageClass `ceph-filesystem` gives RWX shared folders.
+- **Object:** the RGW object store has two gateways. The
+  StorageClass is `ceph-bucket`. The S3 endpoint is available only
+  inside the cluster.
 
-The modes share the same OSDs and consume space only for data actually
-stored; the only multiplier is the replication factor, and it applies
-per byte, not per mode.
+The three modes use the same OSDs. The modes use space only for the
+data that they store. The replication factor is the only multiplier.
+The replication factor applies to each byte. It does not apply to
+each mode.
 
 ## Capacity math
 
-8 × 447 GiB = **3.5 TiB raw → ~1.1 TiB usable per pool at size 3**.
-Plan against ~1 TiB: Ceph wants headroom under its full ratios, and a
-cluster you have to babysit at 90% is a chore, not a tool.
+8 × 447 GiB = **3.5 TiB raw**. At replication size 3, a pool has
+approximately **1.1 TiB** of usable space. Plan for approximately
+1 TiB. Ceph needs space below the full ratios. A cluster at 90% full
+needs constant attention from the operator.
 
-Honest limits of four hosts: lose one node and the cluster is degraded
-but serving. Lose a second node before the rebuild finishes and some
-placement groups fall below `min_size` and pause until a host returns.
-Four hosts is Ceph's floor, not its sweet spot — this design accepts
-that knowingly.
+Four hosts have clear limits. If the cluster loses one node, the
+cluster is degraded but continues to serve data. If the cluster
+loses a second node before the rebuild ends, some placement groups
+fall below `min_size`. Those placement groups pause. They stay
+paused until a host is available again. Four hosts is the minimum
+for Ceph. Four hosts is not the best number. This design accepts
+that limit.
 
-## The drain test — the standard of proof
+## The drain test
 
-Storage isn't done when the dashboard is green. It's done when:
+A green dashboard does not prove that the storage works. The drain
+test gives the proof. The test has these steps:
 
-1. A stateful workload on a `ceph-block` volume writes a known payload;
-   record its SHA-256.
-2. `kubectl drain` the node it landed on. Rook's pod disruption budgets
-   hold the drain until OSD removal is safe, then release it — the
-   drain taking its time *is* the safety system working.
-3. The workload reschedules to another node, reattaches the **same**
-   volume, and the payload checksum verifies identical.
-4. Repeat in the other direction, then clean up the test workload and
-   confirm the cluster returns to all OSDs up/in, all PGs clean.
+1. A stateful workload on a `ceph-block` volume writes a known
+   payload. Record its SHA-256.
+2. Drain the node with the `kubectl drain` command. The pod
+   disruption budgets of Rook hold the drain until OSD removal is
+   safe. Then the budgets release the drain. A slow drain shows that
+   the safety system works.
+3. The workload moves to another node. The workload attaches the
+   **same** volume again. The payload checksum is the same as the
+   recorded checksum.
+4. Repeat the test in the other direction. Then remove the test
+   workload. Make sure that the cluster shows all OSDs up and in.
+   Make sure that all PGs are clean.
 
-This passed in both directions during the build, plus an RWX smoke
-test on CephFS and a bucket create/PUT/GET/DELETE round-trip on RGW.
+This test passed in both directions during the build. An RWX smoke
+test on CephFS passed. The RGW test did a full round trip: create,
+PUT, GET, and DELETE on a bucket.
 
 ## Standing warning
 
-The cluster carries a permanent `HEALTH_WARN` — three advisories, all
-from the key-type workaround in
-[ceph-kernel-key-types.md](ceph-kernel-key-types.md). Understood, by
-design, and reversible when the nodes run a 7.0+ kernel. A warning you
-can explain line by line is documentation; a warning you can't is a
-problem.
+The cluster has a permanent `HEALTH_WARN`. Three advisories cause
+this warning. All three advisories come from the key-type workaround
+in [ceph-kernel-key-types.md](ceph-kernel-key-types.md). The
+operators understand the warning. The design includes the warning on
+purpose. The warning will go away when the nodes use a 7.0+ kernel.
+An operator must be able to explain a warning line by line. A
+warning that the operator cannot explain is a problem.

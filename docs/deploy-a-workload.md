@@ -1,24 +1,28 @@
 # Deploy a workload
 
-The recipe every workload on this cluster follows, generalized from
-the first real tenant: a two-part voice synthesis service (a front
-door that takes requests, and an engine behind it that does the
-work). The shape — namespace, deployments, one internal service, one
-NodePort — is the template; the names below are examples.
+Every workload on this cluster uses this recipe. The recipe comes
+from the first real tenant. That tenant is a voice synthesis service
+with two parts. A front door takes requests. An engine behind the
+front door does the work. The shape is the template: one namespace,
+deployments, one internal service, and one NodePort. The names in
+this document are examples.
 
 ## Prerequisites
 
-- **Admin access.** A kubeconfig for the cluster on the management
-  workstation, with a `kubectl` whose version matches the cluster.
-  The firewall permits exactly that one source to the API port
-  (see [networking.md](networking.md)) — if `kubectl` can't reach
-  the API, that's a firewall fact, not a cluster fault.
-- **Node health first.** `kubectl get nodes` — every node `Ready`
-  before you change anything. Deploying onto a sick cluster teaches
-  you nothing about your workload.
-- **Images present on every node.** This cluster has no registry.
-  Images are built or pulled on a reference host, exported to a tar,
-  and imported into *each* node's containerd:
+1. **Admin access.** You need a kubeconfig for the cluster on the
+   management workstation. The version of `kubectl` must match the
+   version of the cluster. The firewall permits only that one source
+   to the API port (see [networking.md](networking.md)). If
+   `kubectl` cannot reach the API, the cause is the firewall. The
+   cause is not a cluster fault.
+2. **Node health first.** Do a check of node health before you
+   change any object. The command `kubectl get nodes` must show
+   every node as `Ready`. A deployment on a cluster with a sick node
+   gives no useful information about the workload.
+3. **Images present on every node.** This cluster has no registry.
+   Operators build or pull images on a reference host. Operators
+   export the images to a tar. Operators import the tar into the
+   containerd of *each* node:
 
   ```sh
   # on the reference host
@@ -28,19 +32,19 @@ NodePort — is the template; the names below are examples.
   sudo k3s ctr images ls | grep myimage    # same image ID everywhere
   ```
 
-  The tar's SHA-256 must match at every hop, and the imported image
-  ID must be identical on all nodes — "it pulled on the build host"
-  is not evidence any node can run it. Because images are
-  pre-imported, manifests here use `imagePullPolicy: Never`. (With a
-  real registry you'd pull instead and use `IfNotPresent`; the
-  discipline is the same — prove the image exists where the pod can
-  land *before* you apply.)
+   The SHA-256 of the tar must be the same at every hop. The
+   imported image ID must be the same on all nodes. A pull on the
+   build host does not prove that a node can use the image. Manifests
+   in this repository use `imagePullPolicy: Never` because operators
+   import the images first. With a real registry, pull the image and
+   use `IfNotPresent`. Before you apply a manifest, prove that the
+   image exists on every node where the pod can start.
 
 ## The worked pattern
 
-One namespace per workload family. The voice service runs two
-deployments: the front door is the only part anything outside the
-cluster talks to; the engine is reachable only from inside.
+Use one namespace for each workload family. The voice service uses
+two deployments. Parts outside the cluster talk only to the front
+door. The engine gets requests only from inside the cluster.
 
 ```yaml
 apiVersion: v1
@@ -116,89 +120,100 @@ spec:
     - { port: 8002, targetPort: 8002, nodePort: 30802 }
 ```
 
-Note the engine's URL: inside the cluster the front door reaches it
-by service DNS name, in exactly the URL shape the same pair used
-when it ran as two plain containers on one host. Moving into the
-cluster changed *where* the name resolves, not the configuration's
-shape.
+The front door reaches the engine at a URL. Inside the cluster, the
+front door uses the DNS name of the service in that URL. The pair
+used the same URL shape when the two parts ran as two containers on
+one host. The move to the cluster changed the resolution of the
+name. The move did not change the shape of the configuration.
 
 ## Choosing storage
 
-Decide per volume, in this order:
+Select the storage for each volume in this order:
 
 - **Stateless → `emptyDir`** (or no volume at all). The voice pair
-  stores nothing: its models and voices are baked into the images,
-  so both deployments run on `emptyDir` scratch. If a restart loses
-  nothing, don't give it storage to lose.
-- **Single-pod state → `ceph-block`.** A ReadWriteOnce RBD volume.
-  It attaches to one pod at a time, and it is what lets a stateful
-  pod survive its node: drain the node and the pod reschedules
-  elsewhere and reattaches the *same* volume (see the drain test in
-  [ceph.md](ceph.md)).
-- **Shared state → `ceph-filesystem`.** CephFS, ReadWriteMany: the
-  same folder mounted by several pods at once. Reach for it when
-  more than one writer genuinely needs the same files, not by
-  default — shared filesystems make concurrency your problem.
-- **Scratch → `local-path`.** The default class. Node-local (it now
-  lives on the node's OS disk), fast, and *pinned*: a pod with a
-  local-path volume can only run where the volume already is.
-  Fine for caches and throwaway data; never for anything you'd
-  drain-test.
+  stores no data. The images contain the models and the voices of
+  the pair. Both deployments use `emptyDir` for scratch space. If a
+  restart loses no data, do not give the workload storage.
+- **Single-pod state → `ceph-block`.** This class gives a
+  ReadWriteOnce RBD volume. The volume attaches to one pod at a
+  time. The volume lets a stateful pod survive the loss of its node.
+  Drain the node, and the pod moves to another node. The pod
+  attaches the same volume again on the new node. (See the drain
+  test in [ceph.md](ceph.md).)
+- **Shared state → `ceph-filesystem`.** CephFS gives ReadWriteMany
+  access. Several pods can mount the same folder at the same time.
+  Use this class when more than one writer needs the same files. Do
+  not use it as the default. With a shared filesystem, the operator
+  must manage concurrency.
+- **Scratch → `local-path`.** This class is the default class. The
+  volume lives on the OS disk of its node. The volumes are fast. The
+  volume pins the pod to that node. Use this class for caches and
+  for data that you can delete. Do not use this class for data that
+  must pass a drain test.
 
 ## Exposing it
 
-- **ClusterIP** (the default) is reachable only from inside the
-  cluster, by DNS name (`voice-engine.voice`, or just `voice-engine`
-  from the same namespace). Backends, databases, and anything only
-  other workloads call stay ClusterIP.
-- **NodePort** publishes the service on a fixed high port on
-  *every* node's address. The voice front door is a NodePort because
-  its consumer lives outside the cluster: the consumer points at
-  any node's address on port 30802 and the cluster routes it to the
-  pod, wherever it currently runs. That any-node property is the
-  point — the consumer's configuration names the *cluster*, not a
-  host, so the pod can move without the consumer changing.
+- **ClusterIP** is the default type. Only workloads inside the
+  cluster can reach a ClusterIP service. They reach the service by
+  DNS name (`voice-engine.voice`, or `voice-engine` from the same
+  namespace). Backends and databases stay on ClusterIP. A service
+  stays on ClusterIP if only other workloads call that service.
+- **NodePort** gives the service a fixed high port on the address of
+  every node. The voice front door uses a NodePort. Its consumer
+  lives outside the cluster. The consumer uses the address of any
+  node and port 30802. The cluster sends the request to the pod. The
+  pod can run on any node. That any-node property is the purpose of
+  the NodePort. The configuration of the consumer names the cluster.
+  It does not name a host. The pod can move. The consumer does not
+  need a change.
 
 ## Verification — per stage, not at the end
 
-A stage is done when it has been exercised, in the order deployed:
+Verify each stage when you deploy that stage. Do not wait until the
+end.
 
 1. **Images:** `crictl images` (or `k3s ctr images ls`) on *every*
    node shows the image, with the same ID.
-2. **Pods:** `kubectl -n voice get pods -o wide` — Running, on the
-   node you expected (with one replica and no constraints, note
-   where it landed; placement is a fact to record, not assume).
-3. **Internal path:** from the front pod, call the backend by its
-   service name and confirm the request arrives (response *and* the
-   backend's log line showing the front pod as the caller).
-4. **External path:** call the NodePort on a node's address from
-   outside the cluster — including a node the pod is *not* on.
-5. **End to end:** the real consumer makes a real request through
-   the new path, and the response is verified as the real thing
-   (here: a valid audio file from the expected engine, confirmed in
-   the serving pod's log). Then break it on purpose: scale the
-   workload to zero and watch the consumer fail over to its next
-   configured source, scale back, and watch it resume on its own.
+2. **Pods:** Run `kubectl -n voice get pods -o wide`. The pods must
+   show `Running` on the node that you expect. With one replica and
+   no constraints, record the node name that the command shows. Do
+   not make an assumption about the placement.
+3. **Internal path:** From the front pod, call the backend by its
+   service name. The front pod must get a response. The log of the
+   backend must show the front pod as the caller.
+4. **External path:** Call the NodePort at the address of a node
+   from outside the cluster. Use a node that does not run the pod.
+5. **End to end:** Make the real consumer send a real request
+   through the new path. Make sure that the response is the real
+   result. In this example, the result is a valid audio file from
+   the expected engine. The log of the serving pod must show the
+   request. Then stop the workload on purpose: scale the workload to
+   zero. The consumer must change to its next configured source.
+   Scale the workload back. The consumer must use the workload again
+   without help.
 
-For anything stateful, the acceptance proof is the **drain test**
-in [ceph.md](ceph.md): payload written, checksum recorded, node
-drained, pod verified byte-identical on its new node.
+For stateful workloads, the acceptance proof is the **drain test**
+in [ceph.md](ceph.md). That test writes a payload and records the
+checksum. The test drains the node. The data of the pod on the new
+node must be identical, byte for byte.
 
 ## Rollback
 
 - **Manifests are the source of truth.** Keep the previous version
-  of the manifest; rollback is `kubectl apply` of the version that
-  worked. There is no cluster state worth hand-editing that a
-  manifest didn't put there.
-- **Repointing a consumer is a config change with a backup.**
-  Before pointing an outside consumer at the cluster, copy its
-  current configuration aside (dated backup next to the live one),
-  change as few lines as possible — here, exactly the endpoint and
-  the failover chain — and read the live config back after.
-- **Keep the old path alive until the new one is proven.** The
-  voice pair's original containers kept running, unreferenced,
-  through the whole end-to-end proof; they were the rollback tier.
-  Decommissioning them was a separate, later step — and only after
-  it does rollback become "restore the backup config" instead of
-  "the old path is still warm." Know which side of that line
-  you're on.
+  of each manifest. For a rollback, use `kubectl apply` with the
+  version that worked. Manifests make all cluster state. Do not edit
+  that state by hand.
+- **Consumer changes need a backup.** Before you point an outside
+  consumer at the cluster, copy its current configuration to a
+  backup file. Put the dated backup next to the live configuration.
+  Change as few lines as possible. In this example, the change is
+  only the endpoint and the failover chain. After the change, read
+  the live configuration again.
+- **Keep the old path in operation until the new path passes its
+  tests.** The original containers of the voice pair stayed in
+  operation through the full end-to-end proof. No workload used them.
+  Those containers were the rollback tier. Their removal was a
+  separate step at a later time. After that removal, a rollback must
+  restore the backup configuration. Before that removal, a rollback
+  can use the old path. That path is still in operation. Know which
+  rollback method applies before you start.
