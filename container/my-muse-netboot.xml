@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>muse-netboot</Name>
+  <Repository>muse-netboot:1.0.0</Repository>
+  <Registry/>
+  <Network>br0.80</Network>
+  <MyIP>10.20.80.14</MyIP>
+  <Shell>/bin/bash</Shell>
+  <Privileged>false</Privileged>
+  <Support/>
+  <Project/>
+  <Overview>Purpose-built house netboot service (replaces the stock netbootxyz container, 2026-12-28 — see docs/netboot.md). LOCAL image built locally from container/ in this repo: dnsmasq (DHCP authoritative for VLAN 80 ONLY + TFTP, config as a FILE in the config bind — never template strings) + nginx serving the boot/payload tree on :80 + the inventory report listener on :8099, all supervised by an entrypoint that refuses to start if an invariant fails (dnsmasq --test, NO pxe-service token anywhere — proven to break the Lenovo UNDI firmwares, TFTP tree ownership 99:100). The served tree is the appdata bind (menus/ = dispatcher menu.ipxe, per-MAC registry answers, muse-ipxe.efi, installer + preseed + firstboot payload). The stock netbootxyz- container remains present and stopped as the rollback.</Overview>
+  <Category>Network:Management Productivity:</Category>
+  <WebUI>http://[IP]:8099/</WebUI>
+  <TemplateURL>false</TemplateURL>
+  <Icon/>
+  <ExtraParams>--cap-add=NET_ADMIN --hostname=muse-netboot</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Config Name="Appdata" Target="/config" Default="/mnt/user/appdata/muse-netboot" Mode="rw" Description="Served tree + leases + state. menus/ is the TFTP/HTTP root (dispatcher, registry answers, bootfiles, muse/ payload); dnsmasq.leases persists here." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/muse-netboot</Config>
+  <Config Name="Service Config" Target="/etc/muse-netboot" Default="/mnt/user/appdata/muse-netboot/config" Mode="ro" Description="dnsmasq.conf + nginx.conf as FILES (repo source of truth: container/ in this repo). The entrypoint validates them at every start." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/muse-netboot/config</Config>
+</Container>

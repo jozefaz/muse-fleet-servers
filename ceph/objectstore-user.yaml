@@ -1,0 +1,13 @@
+# Example object-store user. Created via the CR so the user lands in the
+# store's realm scope (a toolbox-created user can land in the legacy
+# default zonegroup and the gateways will reject its keys).
+# The generated S3 keys are credentials: record them in your vault
+# BEFORE first use, and never commit them.
+apiVersion: ceph.rook.io/v1
+kind: CephObjectStoreUser
+metadata:
+  name: fleet-user
+  namespace: rook-ceph
+spec:
+  store: ceph-objectstore
+  displayName: "Fleet User"

@@ -1,0 +1,112 @@
+####################################################################################################
+# Fleet CephCluster — based on rook v1.21.5 deploy/examples/cluster.yaml
+# - Ceph image pinned to the v1.21.5 pairing: quay.io/ceph/ceph:v20.2.4 (Tentacle)
+# - MONs pinned to the control-plane trio (srv1/srv2/srv3) via placement nodeAffinity
+# - OSDs: explicit per-node raw devices (the two 480G Intel SSDs). Device names differ on srv3!
+#   srv1: sda,sdb | srv2: sda,sdb | srv3: sda,sdc | srv4: sda,sdb  (OS M.2 VD never listed)
+####################################################################################################
+apiVersion: ceph.rook.io/v1
+kind: CephCluster
+metadata:
+  name: rook-ceph
+  namespace: rook-ceph
+spec:
+  cephVersion:
+    image: quay.io/ceph/ceph:v20.2.4
+    allowUnsupported: false
+  dataDirHostPath: /var/lib/rook
+  skipUpgradeChecks: false
+  continueUpgradeAfterChecksEvenIfNotHealthy: false
+  waitTimeoutForHealthyOSDInMinutes: 10
+  mon:
+    count: 3
+    allowMultiplePerNode: false
+  mgr:
+    count: 2
+    modules:
+      - name: pg_autoscaler
+        enabled: true
+  dashboard:
+    enabled: true
+    ssl: true
+  monitoring:
+    enabled: false
+  network:
+    connections:
+      requireMsgr2: true
+  crashCollector:
+    disable: false
+  logCollector:
+    enabled: true
+    periodicity: daily
+  cleanupPolicy:
+    confirmation: ""
+    sanitizeDisks:
+      method: quick
+      dataSource: zero
+      iteration: 1
+    allowUninstallWithVolumes: false
+  annotations:
+  labels:
+  placement:
+    mon:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - srv1
+                    - srv2
+                    - srv3
+    mgr:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - srv1
+                    - srv2
+                    - srv3
+  resources:
+  removeOSDsIfOutAndSafeToRemove: false
+  storage:
+    useAllDevices: false
+    useAllNodes: false
+    config:
+      osdsPerDevice: "1"
+    nodes:
+      - name: "srv1"
+        devices:
+          - name: "sda"
+          - name: "sdb"
+      - name: "srv2"
+        devices:
+          - name: "sda"
+          - name: "sdb"
+      - name: "srv3"
+        devices:
+          - name: "sda"
+          - name: "sdc"
+      - name: "srv4"
+        devices:
+          - name: "sda"
+          - name: "sdb"
+  disruptionManagement:
+    managePodBudgets: true
+    osdMaintenanceTimeout: 30
+    pgHealthCheckTimeout: 0
+  healthCheck:
+    daemonHealth:
+      mon:
+        disabled: false
+        interval: 45s
+      osd:
+        disabled: false
+        interval: 60s
+      status:
+        disabled: false
+        interval: 60s
