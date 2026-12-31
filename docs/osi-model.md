@@ -1,18 +1,10 @@
 # The fleet in OSI layers
 
-The same setup as the other guides, drawn seven times — once per OSI
-layer, physical at the bottom, applications at the top. Every diagram
-is Mermaid, so it renders in place on GitHub. Addressing follows the
-documentation scheme from [networking.md](networking.md): example
-values throughout, placeholders where a site would substitute its
-own.
+This document shows the same setup as the other guides. The document has seven diagrams, one diagram for each OSI layer. The physical layer is at the bottom. The application layer is at the top. Each diagram uses Mermaid. GitHub renders each diagram in place. The addressing follows the documentation scheme in [networking.md](networking.md). All values are example values. A site replaces each placeholder with its own value.
 
 ## Layer 1 — Physical
 
-Four 1U nodes, one switch, one firewall. Each node has three cables:
-a pair of 10G direct-attach links for data and a single 1G copper
-drop for its BMC. Power is dual-PSU per node, so a single feed or
-supply failure is a non-event.
+The layer has four 1U nodes, one switch, and one firewall. Each node has three cables. Two cables are 10G direct-attach links for data. One cable is a 1G copper drop for the BMC of the node. Each node has two power supplies. A failure of one feed or one supply has no effect on operation.
 
 ```mermaid
 flowchart TD
@@ -39,13 +31,7 @@ flowchart TD
 
 ## Layer 2 — Data link
 
-The two 10G links become one LACP port-channel on the switch and one
-802.3ad bond on the host; the trunk shape (native = server VLAN,
-allowed = that VLAN only) is set on the member ports before
-channelizing. The BMC stays a plain access port with portfast. The
-bundle's no-standalone-disable setting is what lets a single leg
-forward on its own, so a node in firmware can still PXE-boot before
-its OS bond exists to negotiate LACP.
+The two 10G links form one LACP port-channel on the switch. The two links also form one 802.3ad bond on the host. An operator sets the trunk shape on the member ports before the operator adds the ports to the channel. The trunk shape is: native VLAN = server VLAN, and allowed VLAN = that VLAN only. The BMC stays a plain access port with portfast. The no-standalone-disable setting of the bundle lets a single leg send traffic without the other leg. A node in firmware can PXE-boot in this mode. At that time, the OS bond of the node does not exist, and the node cannot negotiate LACP.
 
 ```mermaid
 flowchart TD
@@ -69,14 +55,7 @@ flowchart TD
 
 ## Layer 3 — Network
 
-Nodes take static addresses on the server VLAN; the BMCs live on the
-separate management LAN. The netboot service is the VLAN's only DHCP
-server (pool plus per-MAC pins). Everything off-segment goes through
-the gateway, where the only permits are the named, least-privilege
-ones from [networking.md](networking.md). The cluster's pod and
-service networks ride inside the same fabric, and Ceph replication
-and heartbeat traffic crosses the same bonds — there is no second
-storage network.
+The nodes use static addresses on the server VLAN. The BMCs are on the separate management LAN. The netboot service is the only DHCP server on the VLAN. The service has a pool and per-MAC pins. All traffic to other segments goes through the gateway. The gateway has only the named permits with least privilege from [networking.md](networking.md). The pod network and the service network of the cluster use the same fabric. Ceph replication traffic and heartbeat traffic use the same bonds. The design has no second storage network.
 
 ```mermaid
 flowchart TD
@@ -118,12 +97,7 @@ flowchart TD
 
 ## Layer 4 — Transport
 
-The ports that actually carry the fleet. Cluster control (API, etcd,
-kubelet), Ceph's messenger traffic (MON and OSD ranges) and the RGW
-HTTP endpoint, the management plane (SSH for diagnostics, NETCONF
-for switch configuration, SNMPv3 polling), and the house services
-everything depends on. The voice service's NodePort is the example
-tenant exposure: any node answers it.
+This layer shows the ports that carry the traffic of the fleet. The first group is cluster control: the API, etcd, and kubelet. The second group is the messenger traffic of Ceph, with the MON range and the OSD range, and the HTTP endpoint of RGW. The third group is the management plane: SSH for diagnostics, NETCONF for the configuration of switches, and SNMPv3 polling. The fourth group is the house services. All other groups use the house services. The NodePort of the voice service is the example of a tenant exposure. Any node answers on that NodePort.
 
 ```mermaid
 flowchart TD
@@ -174,16 +148,9 @@ flowchart TD
 
 ## Layer 5 — Session
 
-Sessions are deliberate here, not ambient. Switch work happens in
-SSH or NETCONF sessions that are opened for one change and closed
-with an explicit logout — sessions left to die accumulate on the
-switch's VTY lines. NETCONF follows its own handshake discipline:
-wait for the server's hello, then lock, edit, validate, commit.
-Ceph clients hold cephx-authenticated messenger sessions to the MONs
-and OSDs and reconnect them on failure; API access is a TLS session
-carrying the operator's kubeconfig identity. Each node's gadget
-agent pairs once, through a short claim window opened on the node,
-and the pairing then persists.
+Operators open sessions only for a specific task. Ambient sessions do not exist. An operator opens an SSH session or a NETCONF session for one switch change. The operator closes the session with an explicit logout. A session that ends without a logout stays on a VTY line of the switch. Many dead sessions block new sessions. NETCONF has a strict sequence for the handshake: wait for the hello message from the server, then lock, edit, validate, and commit.
+
+Ceph clients hold messenger sessions to the MONs and the OSDs. Cephx authentication protects these sessions. The clients open the sessions again after a failure. API access uses a TLS session. The session carries the kubeconfig identity of the operator. The gadget agent of each node pairs one time. The operator opens a short claim window on the node. The agent pairs in that window. After the claim, the paired session stays active.
 
 ```mermaid
 flowchart TD
@@ -218,17 +185,9 @@ flowchart TD
 
 ## Layer 6 — Presentation
 
-Encryption and encoding, where the fleet's one standing workaround
-lives. TLS (certificates from the internal CA) covers the API, the
-management planes, and the vault; SNMPv3 runs authPriv — SHA
-authentication, AES privacy — because the BMC agents are v3-only in
-practice. Ceph's cephx keys are the sharp edge: Tentacle mints
-aes256k keys, which kernel clients before Linux 7.0 cannot parse, so
-exactly two kernel-facing CSI node keys stay on the legacy aes
-format. The full story is in
-[ceph-kernel-key-types.md](ceph-kernel-key-types.md). On the APIs,
-the encodings are YAML for manifests, JSON over REST for the switch
-and cluster tooling, and S3's HTTP/XML at the object gateway.
+This layer covers encryption and encoding. The layer also contains the one permanent workaround of the fleet. TLS covers the API, the management planes, and the vault. The certificates come from the internal CA. SNMPv3 uses authPriv, with SHA authentication and AES privacy. The BMC agents accept SNMPv3 only, so the design uses SNMPv3 for all polls.
+
+The cephx keys of Ceph are the sharp edge of this layer. Tentacle makes aes256k keys. Kernel clients before Linux 7.0 cannot read the aes256k format. For that reason, exactly two CSI node keys for kernel clients use the legacy aes format. The other keys use the aes256k format. The full story is in [ceph-kernel-key-types.md](ceph-kernel-key-types.md). The APIs use three encodings. The manifests use YAML. The switch tools and the cluster tools use JSON over REST. S3 at the object gateway uses HTTP with XML.
 
 ```mermaid
 flowchart TD
@@ -263,14 +222,9 @@ flowchart TD
 
 ## Layer 7 — Application
 
-What an operator or a workload actually touches. The netboot trio
-installs and inventories new nodes; K3s schedules everything,
-including the Rook operator, which in turn operates Ceph's three
-modes at once on the same OSDs. The voice TTS pair is the standing
-example tenant: stateless, scheduled anywhere, reachable through its
-NodePort. Around the platform sit the operations applications —
-monitoring that polls everything over SNMPv3, and the credential
-vault that every secret in this design passes through, record-first.
+This layer shows the applications that an operator or a workload uses. The netboot trio installs new nodes and records the inventory of new nodes. K3s schedules all workloads. K3s also schedules the Rook operator. The Rook operator operates the three modes of Ceph at the same time, on the same OSDs.
+
+The voice TTS pair is the example of a tenant in this design. The pair has no state. K3s can schedule the pair on any node. Clients reach the pair through its NodePort. Two operations applications sit beside the platform. The monitoring application polls all devices over SNMPv3. The credential vault holds all secrets of this design. An operator records each secret in the vault before the operator uses the secret.
 
 ```mermaid
 flowchart TD
