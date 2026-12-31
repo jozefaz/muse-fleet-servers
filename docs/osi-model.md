@@ -15,7 +15,7 @@ drop for its BMC. Power is dual-PSU per node, so a single feed or
 supply failure is a non-event.
 
 ```mermaid
-flowchart LR
+flowchart TD
   subgraph FLEET["Fleet nodes, 1U each, dual PSU"]
     N1["Node 1"]
     N2["Node 2"]
