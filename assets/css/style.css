@@ -12,7 +12,7 @@
 *{box-sizing:border-box}
 html{background:var(--bg)}
 body{
-  margin:0 auto; max-width:980px; padding:28px 18px 48px;
+  margin:0 auto; max-width:1180px; padding:28px 18px 48px;
   background:
     radial-gradient(900px 420px at 15% -80px, rgba(0,130,251,.20), transparent 60%),
     radial-gradient(800px 420px at 90% -60px, rgba(123,97,255,.18), transparent 60%),
@@ -90,6 +90,7 @@ img{max-width:100%}
   h1{font-size:22px}
 }
 
-/* mermaid: keep natural size and scroll sideways instead of shrinking to unreadable */
-.mermaid{overflow-x:auto; text-align:center}
+/* mermaid: natural size, scroll sideways instead of shrinking; roomy grid spacing */
+.mermaid{overflow-x:auto; text-align:center; padding:22px 18px}
 .mermaid svg{max-width:none; height:auto}
+.mermaid svg text{font-weight:600}

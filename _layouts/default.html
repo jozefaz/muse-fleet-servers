@@ -46,7 +46,9 @@ document.querySelectorAll('code.language-mermaid').forEach(function(code){
 mermaid.initialize({
   startOnLoad: false,
   theme: 'dark',
+  flowchart: { useMaxWidth: false, htmlLabels: true, nodeSpacing: 60, rankSpacing: 80, padding: 24, curve: 'linear' },
   themeVariables: {
+    fontSize: '20px',
     fontFamily: 'ui-monospace, Menlo, Consolas, monospace',
     background: '#050a08',
     primaryColor: '#0a1f3d',
