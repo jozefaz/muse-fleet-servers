@@ -112,6 +112,8 @@ flowchart TD
   N2 --- POD
   N2 --- SVC
   BMC --- MON
+  N4 ~~~ POD
+  SVC ~~~ BMC
 ```
 
 ## Layer 4 — Transport
@@ -164,6 +166,10 @@ flowchart TD
   VOICE["Voice TTS service, tenant example"]
   ADM2["Any client of the service"]
   ADM2 -->|"TCP 30802, NodePort"| VOICE
+  KL ~~~ CLI
+  RGWP ~~~ OP
+  AG ~~~ ND
+  SYSP ~~~ ADM2
 ```
 
 ## Layer 5 — Session
@@ -204,6 +210,9 @@ flowchart TD
     OP2["Operator"]
     GA["Gadget agent on each node"]
     OP2 -->|"claim window opened on the node, claim, then a persistent paired session"| GA
+  SWS ~~~ KC
+  API5 ~~~ CSI
+  OSDS ~~~ OP2
   end
 ```
 
@@ -246,6 +255,9 @@ flowchart TD
     YML["YAML manifests, K8s and Rook"]
     REST["JSON over REST, RESTCONF and RGW admin"]
     S3E["S3, HTTP with XML bodies"]
+  WIRE ~~~ POLL
+  AG6 ~~~ K256
+  KERN ~~~ YML
   end
 ```
 
@@ -295,4 +307,8 @@ flowchart TD
   APP7 -->|"block volumes"| RBD
   APP7 -->|"shared folders"| CFS
   APP7 -->|"buckets"| RGW7
+  INV ~~~ K3S
+  ETCD7 ~~~ RBD
+  RGW7 ~~~ TTS
+  APP7 ~~~ MON7
 ```

@@ -92,5 +92,5 @@ img{max-width:100%}
 
 /* mermaid: natural size, scroll sideways instead of shrinking; roomy grid spacing */
 .mermaid{overflow-x:auto; text-align:center; padding:22px 18px}
-.mermaid svg{max-width:none; height:auto}
+.mermaid svg{max-width:none !important; height:auto}
 .mermaid svg text{font-weight:600}
