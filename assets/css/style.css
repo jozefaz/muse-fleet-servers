@@ -90,7 +90,36 @@ img{max-width:100%}
   h1{font-size:22px}
 }
 
-/* mermaid: fit the page width, grow vertically — never scroll sideways */
+/* mermaid: fit the page width, grow vertically — never scroll sideways on tablet/desktop */
 .mermaid{overflow-x:hidden; text-align:center; padding:22px 18px}
 .mermaid svg{max-width:100% !important; height:auto}
 .mermaid svg text{font-weight:600}
+
+/* ---- Large screens / iPad Pro 13" (landscape CSS width ~1376px): use the full width ---- */
+@media (min-width:1280px){
+  body{max-width:1440px}
+  .page-frame{padding:36px 46px}
+  .logo{font-size:38px}
+}
+
+/* ---- iPad portrait / small tablets: full-bleed, diagrams still fit width ---- */
+@media (min-width:761px) and (max-width:1279px){
+  body{max-width:100%; padding:20px 14px 40px}
+  .page-frame{padding:26px 22px}
+}
+
+/* ---- iPhone (regular, CSS width ~390-430px): page never scrolls sideways;
+        diagrams keep a readable minimum size and scroll inside their own frame only ---- */
+@media (max-width:760px){
+  body{max-width:100%; padding:12px 8px 32px; font-size:15px}
+  .page-frame{padding:18px 12px}
+  .site-header{padding:0 14px 14px}
+  .term-bar{margin:0 -14px 12px}
+  .logo{font-size:24px}
+  h1{font-size:21px} h2{font-size:18px} h3{font-size:16px}
+  .site-nav a{font-size:12px; padding:4px 8px}
+  .mermaid{overflow-x:auto; -webkit-overflow-scrolling:touch; padding:14px 8px; text-align:left}
+  .mermaid svg{max-width:none !important; min-width:640px}
+  pre{font-size:12.5px}
+  table{font-size:12.5px}
+}
